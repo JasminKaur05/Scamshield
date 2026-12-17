@@ -2,7 +2,7 @@
 
 A small research demo that gives a second opinion on SMS / WhatsApp-style messages: a scam-risk score, the words that pushed the score up, simple warning signs, a possible scam type and a safe-action tip.
 
-**Live app:** <PASTE YOUR STREAMLIT LINK HERE>
+**Live app:** https://scamshield-jasmin.streamlit.app/
 (Free Streamlit apps sleep when nobody visits. If you see a "wake up" button, click it and wait about 30 seconds.)
 
 > ⚠️ **Honest headline:** trained on old UK/Singapore SMS spam, the model scores well on that data (F1 0.93) but **catches only 20 of 70 (29%) of my Indian-style test scams**. A low score does not mean a message is safe. Details below.
@@ -110,7 +110,7 @@ I used Claude (Anthropic) as a step-by-step guide and coding assistant.
 
 **What Claude did:** proposed the project choice and plan; wrote the starter code for the download script, notebook cells (cleaning, EDA, models, error analysis, India evaluation), `train_model.py`, `app.py` and `tests/test_app.py`; drafted the first version of the 120 India-style test messages (including the `.example` links and the fake numbers); drafted the wording of this README and the in-app model card.
 
-**What I did:** ran every command and notebook cell myself on my own machine, debugged setup problems (virtual environment, installs, GitHub login, unsaved files), checked outputs against what was expected, deployed the app and tested it on my phone. <EDIT THIS: say exactly what you changed, e.g. "I rewrote N of the 120 test messages in my own Hinglish/Punjabi/Marathi, changed X in the app, and read all the missed spam and false alarms myself.">
+**What I did:** ran every command and notebook cell myself on my own machine, debugged setup problems (virtual environment, installs, GitHub login, unsaved files), checked outputs against what was expected, deployed the app and tested it on my phone. I did not edit the AI-drafted test messages or app text, so their wording and the India-style results reflect the AI's drafts.
 
 **What I did not verify:** the 120 test messages are AI-drafted, so the India-style scores may not reflect real-world scam traffic.
 

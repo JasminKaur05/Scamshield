@@ -5,7 +5,7 @@ A small research demo that gives a second opinion on SMS / WhatsApp-style messag
 **Live app:** https://scamshield-jasmin.streamlit.app/
 (Free Streamlit apps sleep when nobody visits. If you see a "wake up" button, click it and wait about 30 seconds.)
 
-> ⚠️ **Honest headline:** trained on old UK/Singapore SMS spam, the model scores well on that data (F1 0.93) but **catches only about a quarter to a third of Indian-style scams**: 21 of 70 (30%) in an AI-drafted test set and 6 of 24 (25%) in messages I wrote myself. Look-alike (Cyrillic) letters defeat it completely. A low score does not mean a message is safe. Details below.
+> ⚠️ **Honest headline:** trained on old UK/Singapore SMS spam, the model scores well on that data (F1 0.93) but **catches only about a quarter to a third of Indian-style scams**: 21 of 70 (30%) in an AI-drafted test set and 6 of 24 (25%) in messages I wrote myself. Look-alike (Cyrillic) letters defeated it completely until I added a text clean-up step. A low score does not mean a message is safe. Details below.
 
 ---
 
@@ -16,6 +16,7 @@ Scam messages in India (fake KYC, refund, UPI, lottery, job offers) often mix En
 - **Data:** UCI SMS Spam Collection (5,572 messages, `ham` / `spam`).
 - **Models compared:** keyword rule (no learning), Naive Bayes, Logistic Regression, Linear SVM. The last three use TF-IDF on words and word pairs.
 - **Final app model:** TF-IDF + Linear SVM with probability calibration (`CalibratedClassifierCV`), so the app can show a risk score.
+- **Text clean-up before scoring:** `normalize.py` removes invisible characters, maps look-alike letters back to Latin, rejoins spaced-out letters and reverses digit swaps inside words. The model is not retrained.
 - **Main metric:** PR-AUC, because the data is imbalanced (accuracy would be 87% for "everything is genuine"). Also reported: false-positive rate at 95% recall, precision, recall, F1.
 - **Test sets:** (1) the SMS test split; (2) 120 synthetic Indian-style messages drafted with AI help (`evaluation/india_test.csv`); (3) 46 messages I wrote myself (`evaluation/own_test.csv`). Sets 2 and 3 were never used for training or tuning.
 
@@ -86,26 +87,30 @@ It catches 6 of 24 scams (25%), almost the same as on the AI-drafted set, so the
 
 The intervals are wide because the samples are small.
 
-### 3b. Adversarial tests (deployed model, threshold 0.5)
+### 3b. Adversarial tests and a text clean-up defence (deployed model, threshold 0.5)
 
-Each perturbation is applied to the scam messages of both Indian-style sets (94 scams). "Originally caught, still caught" uses only the 27 scams the model caught unmodified.
+Each disguise is applied to the scam messages of both Indian-style sets (94 scams; 27 are caught unmodified, 29% recall). "Still caught" uses only those 27. The defence (`normalize.py`) cleans the text before scoring; the model is not retrained.
 
-| Perturbation | Messages | Recall before | Recall after | Originally caught, still caught |
+| Disguise | Still caught, no defence | Still caught, with clean-up | Recall after, no defence | Recall after, with clean-up |
 |---|---|---|---|---|
-| Look-alike letters (Cyrillic) | 94 | 29% | 0% | 0 of 27 |
-| Spaced-out trigger words (K Y C) | 94 | 29% | 23% | 21 of 27 |
-| Zero-width characters inside trigger words | 94 | 29% | 23% | 21 of 27 |
-| Digit swaps (o→0, i→1) | 94 | 29% | 12% | 10 of 27 |
-| Hinglish spelling variants | 37 | 16% | 16% | 5 of 6 |
+| Look-alike letters (Cyrillic) | 0 of 27 | 27 of 27 | 0% | 29% |
+| Spaced-out trigger words (K Y C) | 21 of 27 | 26 of 27 | 23% | 28% |
+| Zero-width characters inside trigger words | 21 of 27 | 27 of 27 | 23% | 29% |
+| Digit swaps (o→0, i→1) | 10 of 27 | 22 of 27 | 12% | 27% |
+| Hinglish spelling variants (37 Hinglish scams) | 5 of 6 | 5 of 6 | 16% | 16% |
 
-Look-alike letters defeat the model completely, because the changed words become unseen tokens. Spacing and zero-width characters cost less because the tokenizer ignores single-letter tokens. The Hinglish row is **inconclusive**: only 6 Hinglish scams were caught to begin with, and the model does not rely on the words I changed. These perturbations are hand-built, so they show sensitivity, not a full attack evaluation. Full output: `evaluation/extras_results.md`.
+Look-alike letters defeated the raw model completely, because the changed words become unseen tokens. The clean-up restores recall to about the undisguised level (29%), but it does **not** make the model catch more scams: the weakness in section 3 is unchanged.
+
+On ordinary messages the clean-up changed 57 of 1,034 SMS test messages and none in the two Indian-style sets, with identical PR-AUC, recall and false alarms before and after.
+
+Caveats: the clean-up was designed against these same attack types, so this is a best case and a determined attacker could use disguises it does not handle. Digit swaps are not fully reversed (5 of 27 still missed, probably swaps at the start of a word). The Hinglish row is **inconclusive**: only 6 Hinglish scams were caught to begin with, and the clean-up does not address spelling variants. Full output: `evaluation/extras_results.md`.
 
 ## 4. What failed (and what I learned)
 
 - **The model learned scam vocabulary, not scam intent.** Top spam words are `call`, `txt`, `reply`, `free`, `claim`, `150p`, `uk`. It has never seen `KYC`, `UPI` or `₹`.
 - **The keyword rule beat the learned models on Indian messages.** Caveat: its list includes `kyc`, `refund` and `click`, which I wrote before building the India set but using prior knowledge of Indian scams. It is not a fair claim that rules beat learning in general, and the rule still misses 53% of scams.
 - **Duplicate removal mattered much less than I expected** (PR-AUC 0.978 vs 0.975). I assumed it was the main trap; distribution shift turned out to be far bigger.
-- **Look-alike letters completely defeat a plain TF-IDF model**, and digit swaps halve its recall.
+- **Look-alike letters completely defeated a plain TF-IDF model**, and digit swaps halved its recall. A simple text clean-up fixed most of this, but it only restores the original 29% recall, and I tested it on the same attacks I designed it against.
 - **My AI-drafted test set could have been unfairly hard or easy**, so I wrote a second set myself. The result was nearly the same (25% vs 30% recall), which is why I trust the conclusion.
 - **Naive Bayes ranks best but its threshold broke.** PR-AUC 0.778, yet it catches only 6 of 70 scams at the default cut-off, because it learned that only about 12.6% of messages are spam. PR-AUC measures ranking; precision/recall depend on a threshold that does not transfer between datasets. I did not re-pick the threshold on the India set.
 - **SMS mistakes.** Missed spam was very short (`ringtoneking 84484`), news-style, or avoided the usual words. False alarms were chat containing `text` / `call` / `your`, and a genuine bank security notice ("never share your password"), a warning sign for real Indian bank alerts.
@@ -117,14 +122,13 @@ Look-alike letters defeat the model completely, because the changed words become
 
 - Text only: no link reputation, sender ID or phone-number checks, and no URL model.
 - The Indian-style test sets are small (94 scams, 72 genuine in total) and synthetic, so percentages are approximate and real scams may be easier or harder. Confidence intervals are wide.
-- The adversarial tests are a small hand-built set. Hinglish robustness could not be judged. Punjabi and Marathi are represented by one message each.
+- The adversarial tests are a small hand-built set, and the clean-up defence was designed against the same attacks it was tested on. Hinglish robustness could not be judged. Punjabi and Marathi are represented by one message each.
 - Not tested on real user messages. Do not use this for financial decisions.
 
 ## 6. Not done (future work)
 
 - URL / phishing-link model (planned: pre-click features only, Tranco list for benign domains)
 - A fix experiment: retrain on SMS + a separate batch of India-style training messages, then score on the untouched test sets
-- Defence against look-alike and spaced-out characters (text normalisation), then re-run the adversarial tests
 - Self-contained split script (the split is currently created in the notebook)
 
 ## 7. How to run
@@ -149,7 +153,8 @@ The data files are not committed (`data/` is git-ignored); `models/scamshield.jo
 app.py                       Streamlit app (check page + model card page)
 src/download_data.py         downloads the dataset
 src/train_model.py           trains and saves the final model
-src/evaluate_extras.py       deployed-model re-score, leakage ablation, adversarial tests
+src/evaluate_extras.py       deployed-model re-score, leakage ablation, adversarial tests, clean-up defence
+normalize.py                 text clean-up applied before scoring
 src/check_own_test.py        format and safety check for my own test messages
 notebooks/01_cleaning_and_eda.ipynb   cleaning, EDA, 4-model comparison, error analysis, India-style evaluation
 evaluation/india_test.csv    120 synthetic Indian-style test messages (AI-drafted)
@@ -157,13 +162,14 @@ evaluation/own_test.csv      46 test messages I wrote myself
 evaluation/extras_results.md output of src/evaluate_extras.py
 models/scamshield.joblib     saved model
 tests/test_app.py            model and app tests
+tests/test_normalize.py      tests for the text clean-up
 ```
 
 ## 9. AI-use disclosure
 
 I used Claude (Anthropic) as a step-by-step guide and coding assistant.
 
-**What Claude did:** proposed the project choice and plan; wrote the starter code for the download script, notebook cells (cleaning, EDA, models, error analysis, India evaluation), `train_model.py`, `evaluate_extras.py`, `check_own_test.py`, `app.py` and `tests/test_app.py`; drafted the first version of the 120 India-style test messages in `india_test.csv` (including the `.example` links and the fake numbers); drafted the wording of this README and the in-app model card.
+**What Claude did:** proposed the project choice and plan; wrote the starter code for the download script, notebook cells (cleaning, EDA, models, error analysis, India evaluation), `train_model.py`, `evaluate_extras.py`, `check_own_test.py`, `normalize.py`, `app.py`, `tests/test_app.py` and `tests/test_normalize.py`; drafted the first version of the 120 India-style test messages in `india_test.csv` (including the `.example` links and the fake numbers); drafted the wording of this README and the in-app model card.
 
 **What I did:** ran every command and notebook cell myself on my own machine, debugged setup problems (virtual environment, installs, GitHub login, unsaved files), checked outputs against what was expected, deployed the app and tested it on my phone. I wrote the 46 messages in `own_test.csv` myself, in my own words (Claude only gave the list of categories to cover and the format, and wrote the checker script). I did not edit the AI-drafted 120 messages or the app text, so their wording and the results on that set reflect the AI's drafts.
 

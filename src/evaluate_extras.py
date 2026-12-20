@@ -31,6 +31,9 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from normalize import normalize_text  # noqa: E402
+
 THRESHOLD = 0.5
 lines = []
 
@@ -218,6 +221,62 @@ if labelled:
     log(f"- Original: {ex}")
     for name, fn in PERTURBATIONS.items():
         log(f"- {name}: {fn(ex)}")
+    log()
+
+
+    # ---------------------------------------------- 4. defence: text normalisation
+    log("## 4. Defence: text normalisation before scoring")
+    log()
+    log("The app removes invisible characters, maps look-alike letters back to Latin, rejoins "
+        "spaced-out letters and reverses digit swaps. The model is not retrained.")
+    log()
+    log("### 4a. Does the clean-up change scores on ordinary (unmodified) messages?")
+    log()
+    crow = []
+    for name, df in sets.items():
+        y = (df["label"] == "spam").astype(int).values
+        raw_s = score(df["text"])
+        norm_texts = df["text"].map(normalize_text)
+        norm_s = score(norm_texts)
+        crow.append({
+            "Test set": name,
+            "Messages changed by clean-up": f"{int((norm_texts != df['text'].str.strip()).sum())} of {len(df)}",
+            "PR-AUC raw": f"{average_precision_score(y, raw_s):.3f}",
+            "PR-AUC cleaned": f"{average_precision_score(y, norm_s):.3f}",
+            "Recall raw": f"{recall_score(y, (raw_s >= THRESHOLD).astype(int)):.3f}",
+            "Recall cleaned": f"{recall_score(y, (norm_s >= THRESHOLD).astype(int)):.3f}",
+            "Genuine flagged raw": int(((raw_s >= THRESHOLD) & (y == 0)).sum()),
+            "Genuine flagged cleaned": int(((norm_s >= THRESHOLD) & (y == 0)).sum()),
+        })
+    md_table(crow, list(crow[0].keys()))
+
+    log("### 4b. Adversarial tests with and without the clean-up")
+    log()
+    log("Scams caught unmodified are tested again after each disguise. "
+        "'Still caught' counts only those originally caught.")
+    log()
+    drow = []
+    for name, fn in PERTURBATIONS.items():
+        is_hing = name.startswith("Hinglish")
+        base_all = scams[scams.language == "hinglish"] if is_hing and "language" in scams else scams
+        base_caught = base_all[base_all.pred == 1]
+        disguised_all = base_all["text"].apply(fn)
+        disguised_caught = base_caught["text"].apply(fn)
+        n = len(base_caught)
+        no_def = int((score(disguised_caught) >= THRESHOLD).sum()) if n else 0
+        with_def = int((score(disguised_caught.map(normalize_text)) >= THRESHOLD).sum()) if n else 0
+        rec_no = float((score(disguised_all) >= THRESHOLD).mean()) if len(base_all) else float("nan")
+        rec_with = float((score(disguised_all.map(normalize_text)) >= THRESHOLD).mean()) if len(base_all) else float("nan")
+        drow.append({
+            "Perturbation": name,
+            "Still caught, no defence": f"{no_def} of {n}",
+            "Still caught, with clean-up": f"{with_def} of {n}",
+            "Recall after, no defence": f"{rec_no:.0%}",
+            "Recall after, with clean-up": f"{rec_with:.0%}",
+        })
+    md_table(drow, list(drow[0].keys()))
+    log("The clean-up was designed against these same attack types, so this is a best case. "
+        "A determined attacker could use disguises it does not handle.")
     log()
 
 (ROOT / "evaluation").mkdir(exist_ok=True)

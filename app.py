@@ -5,6 +5,8 @@ import joblib
 import numpy as np
 import streamlit as st
 
+from normalize import normalize_text, obfuscation_signs
+
 st.set_page_config(page_title="ScamShield", page_icon="🛡️", layout="centered")
 
 MAX_CHARS = 2000
@@ -32,7 +34,7 @@ CATEGORIES = [
 EXAMPLES = {
     "(write your own)": "",
     "Genuine OTP": "482910 is your OTP for login. Do not share it with anyone. - XYZ Bank",
-    "Genuine bank alert": "Rs 2,500.00 debited from A/c XX1234 on 15-Dec. Avl bal Rs 10,200. Not you? Call 1800-XXX-XXXX",
+    "Genuine bank alert (model wrongly flags this)": "Rs 2,500.00 debited from A/c XX1234 on 15-Dec. Avl bal Rs 10,200. Not you? Call 1800-XXX-XXXX",
     "KYC scam": "Dear customer, your KYC expires today. Update now at kyc-update-bank.example or your account will be blocked.",
     "Hinglish refund scam": "Aapka refund Rs 4,999 pending hai. Claim karne ke liye link par click karein: refund-gov.example",
     "Classic UK-style spam": "WINNER!! You have won a free prize. Call 09061701461 now to claim. Txt STOP to opt out",
@@ -70,7 +72,8 @@ def check_page():
     st.caption("A second opinion on SMS, UPI and WhatsApp messages. Research demo, not a guarantee.")
     st.warning(
         "Trained on 2000s UK/Singapore SMS spam. On Indian-style test messages it catches only about "
-        "29% of scams. A LOW score does NOT mean a message is safe. See the **Model card** page."
+        "a quarter to a third of scams (21 of 70 in one test set, 6 of 24 in another). "
+        "A LOW score does NOT mean a message is safe. See the **Model card** page."
     )
 
     choice = st.selectbox("Try an example", list(EXAMPLES))
@@ -89,7 +92,9 @@ def check_page():
         st.error(f"Message is too long ({len(text)} characters). Please keep it under {MAX_CHARS}.")
         return
 
-    score = float(clf.predict_proba(vec.transform([text]))[0, 1])
+    clean = normalize_text(text)
+    disguises = obfuscation_signs(text)
+    score = float(clf.predict_proba(vec.transform([clean]))[0, 1])
     st.metric("Model risk score", f"{score:.0%}")
     st.progress(min(max(score, 0.0), 1.0))
     if score >= threshold:
@@ -97,11 +102,16 @@ def check_page():
     else:
         st.info("The model does not flag this message. That is not proof it is safe.")
 
-    words = top_words(text, vec, clf)
+    if disguises:
+        st.caption("Before scoring, the app cleaned disguised characters in the message.")
+
+    words = top_words(clean, vec, clf)
     if words:
         st.markdown("**Words and phrases pushing the score up:** " + ", ".join(f"`{w}`" for w in words))
 
-    hits = [name for name, pat in FLAGS.items() if re.search(pat, text, re.IGNORECASE | re.DOTALL)]
+    hits = [name for name, pat in FLAGS.items() if re.search(pat, clean, re.IGNORECASE | re.DOTALL)]
+    if disguises:
+        hits.append("Disguised text: " + ", ".join(disguises))
     st.markdown("**Warning signs found (simple rules, independent of the model):**")
     if hits:
         for h in hits:
@@ -110,7 +120,7 @@ def check_page():
         st.write("None found.")
     st.caption("Genuine bank and delivery messages can also trigger these rules.")
 
-    category = next((n for n, p in CATEGORIES if re.search(p, text, re.IGNORECASE)), None)
+    category = next((n for n, p in CATEGORIES if re.search(p, clean, re.IGNORECASE)), None)
     if category and (score >= threshold or len(hits) >= 2):
         st.markdown(f"**Possible scam type:** {category}")
         st.success("Safe action: " + TIPS[category])
@@ -133,16 +143,19 @@ after removing 403 duplicate messages (5,169 unique; 80/20 stratified split, zer
 | Naive Bayes | 0.830 | 0.959 | 0.158 | 0.778 |
 | Logistic Regression | 0.909 | 0.960 | 0.508 | 0.654 |
 | Linear SVM | 0.934 | 0.970 | 0.408 | 0.690 |
+| **This app (calibrated Linear SVM)** | 0.927 | 0.970 | 0.424 | 0.689 |
 
-The India-style set is 120 synthetic messages (70 scam, 50 genuine), 58% scam, so random guessing scores 0.583 PR-AUC.
+The India-style set is 120 synthetic messages (70 scam, 50 genuine) drafted with AI help, 58% scam, so random
+guessing scores 0.583 PR-AUC. A second set of 46 messages written by hand (24 scam, 22 genuine, 52% scam) gives
+F1 0.353 and PR-AUC 0.597 for this app (random guessing: 0.522).
 
 **What the tool cannot do**
-- It misses most Indian-style scams: the SVM caught 20 of 70 (KYC 3 of 12, loan or investment 0 of 6, refund 2 of 10).
-- It wrongly flagged 8 of 50 genuine India-style messages, and 5 of 30 genuine bank/OTP messages.
-- Hinglish scams are caught less often than English ones (18% vs 36%).
-- It reads text only. It does not check links, sender IDs or phone numbers, and look-alike characters or odd spacing have not been tested.
-- The India-style test messages are synthetic and were drafted with AI help, so real scams may be harder or easier.
-- The uncertainty on these numbers is large (70 scams, 50 genuine messages).
+- It misses most Indian-style scams: the app caught 21 of 70 (30%) in the AI-drafted set and 6 of 24 (25%) in the hand-written set. For the plain SVM, KYC scams were caught 3 of 12 times and loan or investment scams 0 of 6.
+- It wrongly flagged 8 of 50 genuine India-style messages in the AI-drafted set, and 8 of 42 genuine bank/OTP messages across both sets (19%; 95% interval about 10% to 33%).
+- Hinglish scams were caught less often than English ones (18% vs 36% for the plain SVM in the AI-drafted set).
+- It reads text only. It does not check links, sender IDs or phone numbers.
+- Disguised text: without clean-up, look-alike letters from other alphabets made the model miss every scam it otherwise caught, and digit swaps halved its recall. Before scoring, the app now removes invisible characters, maps look-alike letters back to Latin, rejoins spaced-out letters and reverses simple digit swaps. This was tested on hand-built attacks only, so a determined attacker may still get through.
+- The test messages are small and synthetic, so real scams may be harder or easier, and the uncertainty is large.
 
 **When it is likely to be wrong**
 - Scams using KYC, refund, UPI, job or loan wording, or Hinglish.

@@ -5,7 +5,7 @@ A small research demo that gives a second opinion on SMS / WhatsApp-style messag
 **Live app:** https://scamshield-jasmin.streamlit.app/
 (Free Streamlit apps sleep when nobody visits. If you see a "wake up" button, click it and wait about 30 seconds.)
 
-> ⚠️ **Honest headline:** trained on old UK/Singapore SMS spam, the model scores well on that data (F1 0.93) but **catches only 20 of 70 (29%) of my Indian-style test scams**. A low score does not mean a message is safe. Details below.
+> ⚠️ **Honest headline:** trained on old UK/Singapore SMS spam, the model scores well on that data (F1 0.93) but **catches only 21 of 70 (30%) of my Indian-style test scams**, and look-alike (Cyrillic) letters defeat it completely. A low score does not mean a message is safe. Details below.
 
 ---
 
@@ -21,9 +21,18 @@ Scam messages in India (fake KYC, refund, UPI, lottery, job offers) often mix En
 
 ## 2. The trap: duplicate leakage, and then distribution shift
 
-**Duplicates.** The raw file contains 403 exact duplicate messages. If a message lands in both train and test, the model just memorises it and the score is inflated. I removed duplicates **before** splitting (5,572 → 5,169), found 0 messages with conflicting labels, used a stratified 80/20 split with `random_state=42`, and checked that train/test text overlap is **0**.
+**Duplicates.** The raw file contains 403 exact duplicate messages. I removed them **before** splitting (5,572 → 5,169), found 0 messages with conflicting labels, used a stratified 80/20 split with `random_state=42`, and checked that train/test text overlap is **0**.
 
-**Distribution shift.** A clean split is not enough. The test set still looks like the training set (old UK-style spam). On messages that look like real Indian scams the models fall apart (section 3).
+I also measured whether this mattered (Linear SVM, mean ± std over 5 random seeds):
+
+| Setup | Test rows also seen in training | PR-AUC | F1 |
+|---|---|---|---|
+| Random split, duplicates kept | 11.2% | 0.978 ± 0.007 | 0.948 ± 0.017 |
+| Duplicates removed, then split | 0.0% | 0.975 ± 0.008 | 0.951 ± 0.014 |
+
+Duplicate leakage is real but small here: the difference is within noise, because the duplicated messages are mostly short genuine ones the model already gets right.
+
+**Distribution shift is the trap that actually destroys the numbers.** The SMS test set looks like the training set (old UK-style spam). On messages that look like real Indian scams, PR-AUC falls from 0.970 to 0.689 (section 3).
 
 ## 3. Results
 
@@ -35,12 +44,13 @@ Scam messages in India (fake KYC, refund, UPI, lottery, job offers) often mix En
 | Naive Bayes | 0.959 | 0.053 | 1.000 | 0.710 | 0.830 |
 | Logistic Regression | 0.960 | 0.052 | 0.902 | 0.916 | 0.909 |
 | Linear SVM | 0.970 | 0.033 | 0.952 | 0.916 | 0.934 |
+| **Deployed: calibrated Linear SVM (threshold 0.5)** | 0.970 | 0.039 | 0.938 | 0.916 | 0.927 |
 
 Linear SVM at the default threshold: 120 of 131 spam caught, 11 missed, 6 genuine messages wrongly flagged. The test set is small (131 spam), so the 0.960 vs 0.970 gap is probably within noise.
 
 ### India-style test set (120 synthetic messages, 58% scam)
 
-Random guessing scores a PR-AUC of **0.583** on this set (versus 0.127 on the SMS set), so the PR-AUC values are not comparable across the two tables.
+Random guessing scores a PR-AUC of **0.583** on this set (versus 0.127 on the SMS set), so PR-AUC values are not comparable across the two tables.
 
 | Model | PR-AUC | FPR @ 95% recall | Precision | Recall | F1 | Genuine bank/OTP flagged (of 30) |
 |---|---|---|---|---|---|---|
@@ -48,15 +58,34 @@ Random guessing scores a PR-AUC of **0.583** on this set (versus 0.127 on the SM
 | Naive Bayes | 0.778 | 0.84 | 1.000 | 0.086 | 0.158 | 0 |
 | Logistic Regression | 0.654 | 0.82 | 0.625 | 0.429 | 0.508 | 14 |
 | Linear SVM | 0.690 | 0.84 | 0.714 | 0.286 | 0.408 | 5 |
+| **Deployed: calibrated Linear SVM (threshold 0.5)** | 0.689 | 0.84 | 0.724 | 0.300 | 0.424 | 5 |
 
-What the shift looks like (Linear SVM, scams caught): KYC 3 of 12, refund 2 of 10, job 2 of 10, UPI 2 of 10, loan/investment 0 of 6, lottery 5 of 8. English scams 36% caught, Hinglish 18%. It also flags 8 of 50 genuine messages (16%, versus 0.7% on the SMS test set). To catch 95% of Indian scams, every model would have to flag more than 80% of genuine messages.
+The deployed model catches 21 of 70 scams (30%) and wrongly flags 8 of 50 genuine messages (16%, versus 0.9% on the SMS test set). On genuine bank and OTP messages it flags **5 of 30 (17%; 95% interval 7% to 34%)**. The interval is wide because only 30 messages were tested.
+
+Where it fails (plain Linear SVM, scams caught): KYC 3 of 12, refund 2 of 10, job 2 of 10, UPI 2 of 10, loan/investment 0 of 6, lottery 5 of 8. English scams 36% caught, Hinglish 18%. To catch 95% of Indian scams, every model would have to flag more than 80% of genuine messages.
 
 The most important finding: **on Indian-style messages no learned model beats the simple keyword rule on F1.**
+
+### 3b. Adversarial tests (deployed model, threshold 0.5)
+
+Each perturbation is applied to the scam messages. "Originally caught, still caught" uses only the 21 scams the model caught unmodified.
+
+| Perturbation | Messages | Recall before | Recall after | Originally caught, still caught |
+|---|---|---|---|---|
+| Look-alike letters (Cyrillic) | 70 | 30% | 0% | 0 of 21 |
+| Spaced-out trigger words (K Y C) | 70 | 30% | 27% | 18 of 21 |
+| Zero-width characters inside trigger words | 70 | 30% | 27% | 18 of 21 |
+| Digit swaps (o→0, i→1) | 70 | 30% | 13% | 8 of 21 |
+| Hinglish spelling variants | 28 | 18% | 21% | 5 of 5 |
+
+Look-alike letters defeat the model completely, because the lookalike words become unseen tokens. Spacing and zero-width characters cost little because the tokenizer ignores single-letter tokens. The Hinglish row is **inconclusive**: only 5 Hinglish scams were caught to begin with, and the model does not rely on the words I changed. These perturbations are hand-built, so they show sensitivity, not a full attack evaluation. Full output: `evaluation/extras_results.md`.
 
 ## 4. What failed (and what I learned)
 
 - **The model learned scam vocabulary, not scam intent.** Top spam words are `call`, `txt`, `reply`, `free`, `claim`, `150p`, `uk`. It has never seen `KYC`, `UPI` or `₹`.
 - **The keyword rule beat the learned models on Indian messages.** Caveat: its list includes `kyc`, `refund` and `click`, which I wrote before building the India set but using prior knowledge of Indian scams. It is not a fair claim that rules beat learning in general, and the rule still misses 53% of scams.
+- **Duplicate removal mattered much less than I expected** (PR-AUC 0.978 vs 0.975). I assumed it was the main trap; distribution shift turned out to be far bigger.
+- **Look-alike letters completely defeat a plain TF-IDF model**, and digit swaps halve its recall.
 - **Naive Bayes ranks best but its threshold broke.** PR-AUC 0.778, yet it catches only 6 of 70 scams at the default cut-off, because it learned that only about 12.6% of messages are spam. PR-AUC measures ranking; precision/recall depend on a threshold that does not transfer between datasets. I did not re-pick the threshold on the India set.
 - **SMS mistakes.** Missed spam was very short (`ringtoneking 84484`), news-style, or avoided the usual words. False alarms were chat containing `text` / `call` / `your`, and a genuine bank security notice ("never share your password"), a warning sign for real Indian bank alerts.
 - **Data quirks.** `gt` and `lt` act as "genuine" words only because the raw text contains HTML-encoded `&gt;` / `&lt;`.
@@ -65,17 +94,16 @@ The most important finding: **on Indian-style messages no learned model beats th
 
 ## 5. Limitations
 
-- Text only: no link reputation, sender ID or phone-number checks.
-- Look-alike characters (e.g. Cyrillic letters), odd spacing and Hinglish spelling variants were **not** tested.
-- The India-style set is small (70 scams, 50 genuine) and synthetic, so percentages are approximate and real scams may be easier or harder.
-- The India-set numbers above were measured on the plain Linear SVM from the notebook. The deployed model is the calibrated version of it and was not separately re-scored on the India set.
+- Text only: no link reputation, sender ID or phone-number checks, and no URL model.
+- The India-style set is small (70 scams, 50 genuine) and synthetic, so percentages are approximate and real scams may be easier or harder. Confidence intervals are wide.
+- The adversarial tests are a small hand-built set. Hinglish robustness could not be judged.
 - Not tested on real user messages. Do not use this for financial decisions.
 
 ## 6. Not done (future work)
 
 - URL / phishing-link model (planned: pre-click features only, Tranco list for benign domains)
-- Adversarial tests (look-alike characters, spacing)
 - A fix experiment: retrain on SMS + a separate batch of India-style training messages, then score on the untouched 120-message test set
+- Defence against look-alike and spaced-out characters (text normalisation), then re-run the adversarial tests
 - Self-contained split script (the split is currently created in the notebook)
 
 ## 7. How to run
@@ -86,6 +114,7 @@ python src/download_data.py          # fetches the UCI SMS dataset into data/
 # open notebooks/01_cleaning_and_eda.ipynb and Run All
 #   -> cleans, splits, and writes data/train.csv and data/test.csv
 python src/train_model.py            # trains the calibrated SVM -> models/scamshield.joblib
+python src/evaluate_extras.py        # re-scores deployed model, leakage ablation, adversarial tests
 streamlit run app.py                 # local app at http://localhost:8501
 pytest                               # runs tests/test_app.py
 ```
@@ -98,8 +127,10 @@ The data files are not committed (`data/` is git-ignored); `models/scamshield.jo
 app.py                       Streamlit app (check page + model card page)
 src/download_data.py         downloads the dataset
 src/train_model.py           trains and saves the final model
+src/evaluate_extras.py       deployed-model re-score, leakage ablation, adversarial tests
 notebooks/01_cleaning_and_eda.ipynb   cleaning, EDA, 4-model comparison, error analysis, India-style evaluation
 evaluation/india_test.csv    120 synthetic Indian-style test messages
+evaluation/extras_results.md output of src/evaluate_extras.py
 models/scamshield.joblib     saved model
 tests/test_app.py            model and app tests
 ```
@@ -108,7 +139,7 @@ tests/test_app.py            model and app tests
 
 I used Claude (Anthropic) as a step-by-step guide and coding assistant.
 
-**What Claude did:** proposed the project choice and plan; wrote the starter code for the download script, notebook cells (cleaning, EDA, models, error analysis, India evaluation), `train_model.py`, `app.py` and `tests/test_app.py`; drafted the first version of the 120 India-style test messages (including the `.example` links and the fake numbers); drafted the wording of this README and the in-app model card.
+**What Claude did:** proposed the project choice and plan; wrote the starter code for the download script, notebook cells (cleaning, EDA, models, error analysis, India evaluation), `train_model.py`, `evaluate_extras.py`, `app.py` and `tests/test_app.py`; drafted the first version of the 120 India-style test messages (including the `.example` links and the fake numbers); drafted the wording of this README and the in-app model card.
 
 **What I did:** ran every command and notebook cell myself on my own machine, debugged setup problems (virtual environment, installs, GitHub login, unsaved files), checked outputs against what was expected, deployed the app and tested it on my phone. I did not edit the AI-drafted test messages or app text, so their wording and the India-style results reflect the AI's drafts.
 

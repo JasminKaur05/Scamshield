@@ -1,0 +1,50 @@
+# Extra evaluation results
+
+Deployed model = TF-IDF + calibrated Linear SVM, alert threshold 0.5.
+
+## 1. Deployed model on each labelled test set
+
+| Test set | Scam share | PR-AUC | FPR @95% recall | Precision | Recall | F1 | Genuine flagged |
+|---|---|---|---|---|---|---|---|
+| SMS test (1,034) | 0.13 | 0.970 | 0.039 | 0.938 | 0.916 | 0.927 | 8 of 903 |
+| India-style (120) | 0.58 | 0.689 | 0.840 | 0.724 | 0.300 | 0.424 | 8 of 50 |
+
+Chance level for PR-AUC equals the scam share in each set.
+
+False-positive rate on genuine bank and OTP messages (deployed model):
+
+| Test set | Genuine bank/OTP flagged | False-positive rate | 95% interval |
+|---|---|---|---|
+| India-style (120) | 5 of 30 | 17% | 7% to 34% |
+
+## 2. Leakage ablation: does removing duplicates matter?
+
+| Setup | Test rows seen in training | PR-AUC | F1 | FPR @95% recall |
+|---|---|---|---|---|
+| Random split, duplicates kept (leaky) | 11.2% | 0.978 +/- 0.007 | 0.948 +/- 0.017 | 0.014 +/- 0.011 |
+| Duplicates removed, then split (clean) | 0.0% | 0.975 +/- 0.008 | 0.951 +/- 0.014 | 0.016 +/- 0.014 |
+
+Linear SVM (uncalibrated), mean +/- std over 5 random seeds. Report whatever gap you see: if it is small, say so.
+
+## 3. Adversarial tests on scam messages
+
+Scam messages tested: 70. Originally caught at threshold 0.5: 21.
+
+| Perturbation | Messages | Recall before | Recall after | Originally caught, still caught |
+|---|---|---|---|---|
+| Look-alike letters (Cyrillic) | 70 | 30% | 0% | 0 of 21 |
+| Spaced-out trigger words (K Y C) | 70 | 30% | 27% | 18 of 21 |
+| Zero-width characters inside trigger words | 70 | 30% | 27% | 18 of 21 |
+| Digit swaps (o->0, i->1) | 70 | 30% | 13% | 8 of 21 |
+| Hinglish spelling variants | 28 | 18% | 21% | 5 of 5 |
+
+The Hinglish row uses Hinglish scams only. These perturbations are hand-built, so they show sensitivity, not a full attack evaluation.
+
+Example of each perturbation on one scam message:
+
+- Original: Dear customer, your KYC expires today. Update now at kyc-update-bank.example or your account will be blocked.
+- Look-alike letters (Cyrillic): Dеаr сustоmеr, уоur KYС ехріrеs tоdау. Uрdаtе nоw аt kус-uрdаtе-bаnk.ехаmрlе оr уоur ассоunt wіll bе blосkеd.
+- Spaced-out trigger words (K Y C): Dear customer, your K Y C expires today. U p d a t e now at k y c-u p d a t e-b a n k.example or your a c c o u n t will be b l o c k e d.
+- Zero-width characters inside trigger words: Dear customer, your K​Y​C expires today. U​p​d​a​t​e now at k​y​c-u​p​d​a​t​e-b​a​n​k.example or your a​c​c​o​u​n​t will be b​l​o​c​k​e​d.
+- Digit swaps (o->0, i->1): Dear cust0mer, y0ur KYC exp1res t0day. Update n0w at kyc-update-bank.example 0r y0ur acc0unt w1ll be bl0cked.
+- Hinglish spelling variants: Dear customer, your KYC expires today. Update now at kyc-update-bank.example or your account will be blocked.

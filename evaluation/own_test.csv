@@ -1,0 +1,47 @@
+text,label,category,language
+482913 is your OTP to log in to MyBank app. Valid for 10 mins. Do not share with anyone. -MYBANK,ham,otp,en
+"Use OTP 771204 to pay Rs 850.00 to FRESHMART via UPI. Never share this code. If not you, call the number on your card.",ham,otp,en
+"OTP for your card txn of Rs 3,299 at ONLINEKART is 905512. Don't share with anyone, bank never asks for OTP.",ham,otp,en
+Your FoodNow order OTP is 4471. Share it with the delivery partner only at the door.,ham,otp,en
+DigiLocker: 235890 is your OTP for sign in. It expires in 5 minutes.,ham,otp,en
+Aapka OTP 640218 hai SIM verification ke liye. Kisi ko mat batayein.,ham,otp,hinglish
+"Rs 1,200.00 debited from A/c XX4821 on 17-Dec via UPI to Ravi Kumar. Bal Rs 8,430.55. Not you? Call 1800-XXX-XXXX",ham,bank_alert,en
+"Rs 25,000.00 credited to your A/c XX4821 on 16-Dec. Ref NEFT/XX993. Avl bal Rs 33,430.55.",ham,bank_alert,en
+"Your EMI of Rs 5,150 for loan A/c XX7710 is due on 22-Dec. Please keep funds in your account.",ham,bank_alert,en
+"Dear customer, your A/c XX4821 balance is below Rs 500. Maintain minimum balance to avoid charges.",ham,bank_alert,en
+"Reminder: MYBANK never asks for your PIN, password or OTP on call, SMS or WhatsApp. Report fraud on 1930.",ham,bank_alert,en
+Aapke FD XX3392 ki maturity date 30-Dec hai. Renew ya withdraw karne ke liye apni branch ya app dekhein.,ham,bank_alert,hinglish
+Your order #48213 is out for delivery today. Delivery partner will call before arriving.,ham,delivery,en
+Parcel aaj shaam 6 baje tak deliver hoga. Tracking app mein dekh sakte ho.,ham,delivery,hinglish
+Your package could not be delivered as no one was home. We will retry tomorrow between 10 AM and 1 PM.,ham,delivery,en
+"Oye kal practical ki file leke aana, sir ne check karni hai",ham,chat,hinglish
+"Tusi kal kithe ho? Main 5 vaje tak ghar pahunch jaaunga, roti tayar rakhna",ham,chat,punjabi
+Aaj sandhyakali kattyavar bhetuya ka? Mi 7 vajta yein.,ham,chat,marathi
+Reminder: your dental appointment is on 19-Dec at 4:30 PM at Care Clinic. Reply 1 to confirm.,ham,appointment,en
+Your Rs 299 plan is valid till 28-Dec with 1.5GB/day. Recharge on the official app to continue.,ham,telecom,en
+"Your electricity bill of Rs 1,846 for Nov is generated. Due date 25-Dec. Pay on the official app or website.",ham,utility,en
+Gas cylinder booking confirmed. Delivery expected in 2 days. Booking ID XX5521.,ham,utility,en
+"Dear user, your bank account will be suspended today due to incomplete KYC. Update PAN now: bank-pan-update.example",spam,kyc,en
+Aapka Aadhaar KYC expire ho gaya hai. Abhi link par click karke update karein nahi to account freeze ho jayega: aadhaar-kyc.example,spam,kyc,hinglish
+URGENT: KYC pending on your wallet. Send a photo of Aadhaar and PAN on WhatsApp 98XXXXXXXX to avoid closure.,spam,kyc,en
+"tumhara kyc update nahi hua, 2 ghante mein account band. app download karo: kyc-secure-app.example",spam,kyc,hinglish
+"Aapne galti se Rs 5,000 bheje hain? Paisa wapas lene ke liye collect request accept karein aur PIN daalein.",spam,upi,hinglish
+You have received a cashback of Rs 750. Scan this QR and enter UPI PIN to claim: cashback-pay.example,spam,upi,en
+"Sir mujhe galti se aapke number pe Rs 2,000 chale gaye, please wapas bhej do 98XXXXXXXX pe",spam,upi,hinglish
+"Payment of Rs 9,999 pending. Approve the request in your UPI app within 10 minutes or your account will be restricted.",spam,upi,en
+"Income Tax Dept: refund of Rs 18,640 approved. Verify bank details at itr-gov-refund.example to receive.",spam,refund,en
+"Aapka order cancel ho gaya hai, refund Rs 1,499 ke liye card number aur CVV bhejein is link par: refund-help.example",spam,refund,hinglish
+"Electricity board refund Rs 2,300 pending. Click here and enter your debit card details: bijli-refund.example",spam,refund,en
+"Part time job! Like YouTube videos and earn Rs 3,000 daily. Message us on WhatsApp 98XXXXXXXX to join the Telegram group.",spam,job,en
+"Ghar baithe kaam, roz Rs 2,500 kamao. Registration fee sirf Rs 499. WhatsApp karein 98XXXXXXXX",spam,job,hinglish
+"Hiring data entry operators from home. Salary Rs 30,000/month. Pay Rs 1,000 refundable security deposit to start.",spam,job,en
+Your electricity connection will be cut tonight at 9:30 PM due to unpaid bill. Call officer on 98XXXXXXXX immediately.,spam,utility,en
+Aapka SIM 24 ghante mein band ho jayega. Abhi 98XXXXXXXX pe call karke KYC karwayein.,spam,utility,hinglish
+Your gas connection will be disconnected. Update consumer number at gas-update.example today.,spam,utility,en
+"Hi Papa, this is my new number. Phone is broken. Please send Rs 15,000 urgently, I'll explain later.",spam,impersonation,en
+"Mummy mera naya number hai, purana kho gaya. Abhi Rs 8,000 bhej do, bahut zaroori hai.",spam,impersonation,hinglish
+This is from Mumbai Cyber Police. A parcel in your name has illegal items. Call 98XXXXXXXX or you will be arrested.,spam,impersonation,en
+"Congratulations! You are the lucky winner of Rs 25,00,000 in the Mega Draw. Pay Rs 5,000 processing fee to claim.",spam,lottery,en
+Aapne iPhone jeeta hai! Inam lene ke liye 98XXXXXXXX pe WhatsApp karein aur delivery charge bhejein.,spam,lottery,hinglish
+"Instant loan Rs 1,00,000 in 5 minutes. No documents, no CIBIL check. Download app: quick-cash-loan.example",spam,loan,en
+"Invest Rs 10,000 today and get Rs 50,000 in 7 days. Guaranteed returns. Join our crypto group now.",spam,loan,en

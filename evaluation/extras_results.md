@@ -8,6 +8,7 @@ Deployed model = TF-IDF + calibrated Linear SVM, alert threshold 0.5.
 |---|---|---|---|---|---|---|---|
 | SMS test (1,034) | 0.13 | 0.970 | 0.039 | 0.938 | 0.916 | 0.927 | 8 of 903 |
 | India-style (120) | 0.58 | 0.689 | 0.840 | 0.724 | 0.300 | 0.424 | 8 of 50 |
+| Own messages (46) | 0.52 | 0.597 | 0.682 | 0.600 | 0.250 | 0.353 | 4 of 22 |
 
 Chance level for PR-AUC equals the scam share in each set.
 
@@ -16,6 +17,7 @@ False-positive rate on genuine bank and OTP messages (deployed model):
 | Test set | Genuine bank/OTP flagged | False-positive rate | 95% interval |
 |---|---|---|---|
 | India-style (120) | 5 of 30 | 17% | 7% to 34% |
+| Own messages (46) | 3 of 12 | 25% | 9% to 53% |
 
 ## 2. Leakage ablation: does removing duplicates matter?
 
@@ -28,15 +30,15 @@ Linear SVM (uncalibrated), mean +/- std over 5 random seeds. Report whatever gap
 
 ## 3. Adversarial tests on scam messages
 
-Scam messages tested: 70. Originally caught at threshold 0.5: 21.
+Scam messages tested: 94. Originally caught at threshold 0.5: 27.
 
 | Perturbation | Messages | Recall before | Recall after | Originally caught, still caught |
 |---|---|---|---|---|
-| Look-alike letters (Cyrillic) | 70 | 30% | 0% | 0 of 21 |
-| Spaced-out trigger words (K Y C) | 70 | 30% | 27% | 18 of 21 |
-| Zero-width characters inside trigger words | 70 | 30% | 27% | 18 of 21 |
-| Digit swaps (o->0, i->1) | 70 | 30% | 13% | 8 of 21 |
-| Hinglish spelling variants | 28 | 18% | 21% | 5 of 5 |
+| Look-alike letters (Cyrillic) | 94 | 29% | 0% | 0 of 27 |
+| Spaced-out trigger words (K Y C) | 94 | 29% | 23% | 21 of 27 |
+| Zero-width characters inside trigger words | 94 | 29% | 23% | 21 of 27 |
+| Digit swaps (o->0, i->1) | 94 | 29% | 12% | 10 of 27 |
+| Hinglish spelling variants | 37 | 16% | 16% | 5 of 6 |
 
 The Hinglish row uses Hinglish scams only. These perturbations are hand-built, so they show sensitivity, not a full attack evaluation.
 
